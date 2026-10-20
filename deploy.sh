@@ -39,9 +39,13 @@ docker build . \
 docker push harbor.deptno.dev/deptno/$NAME:$TAG
 docker push harbor.deptno.dev/deptno/$NAME:$GIT_COMMIT
 
-cat $YAML \
-  | sed "s|$APP_MS:.*|$APP_MS:$GIT_COMMIT|" \
-  | sed "s|$NAME:.*|$NAME:$GIT_COMMIT|" \
-  | kubectl apply -f -
+# 커밋 태그로 바꾸는 본체와 초기화 컨테이너의 pull 정책도 함께 맞춘다.
+sed -e "\|image: harbor.deptno.dev/deptno/$APP_MS:|,\|imagePullPolicy:| {
+  s|$APP_MS:.*|$APP_MS:$GIT_COMMIT|
+  s|imagePullPolicy: Always|imagePullPolicy: IfNotPresent|
+}" -e "\|image: harbor.deptno.dev/deptno/$NAME:|,\|imagePullPolicy:| {
+  s|$NAME:.*|$NAME:$GIT_COMMIT|
+  s|imagePullPolicy: Always|imagePullPolicy: IfNotPresent|
+}" "$YAML" | kubectl apply -f -
 
 kubectl annotate -n $NS deployment/$NAME kubernetes.io/change-cause="$CHANGE_CAUSE"
